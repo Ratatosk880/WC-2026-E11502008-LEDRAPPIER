@@ -520,16 +520,20 @@ Find lines equivalent to:
 Record:
 
 ```text
-RAN_FUNC_ID used = ______
-Which Service Model is that ID? = ______
+RAN_FUNC_ID used = 2
+Which Service Model is that ID? = ORAN-E2SM-KPM
 ```
 
 Submit one screenshot containing both lines. Seeing more than one
 request/response pair is normal: the example xApp subscribes to more than one
 report style.
 
+![task31](screenshots/task31.png)
+
 Briefly answer: in Task 1 the RIC accepted this RAN Function during E2 Setup.
 What does the subscription here add that E2 Setup did not already prove?
+
+E2 Setup only proved static capability negotiation: that the gNB supports `ORAN-E2SM-KPM` (RAN Function ID `2`) and that the Near-RT RIC registered it. The E42/E2 Subscription procedure dynamically activates an actual telemetry stream by specifying *what* KPIs to collect, *at what granularity* (e.g., UE-level), and *on what reporting trigger/period* (1000 ms), with the gNB's E2 Agent acknowledging (`SUBSCRIPTION RESPONSE rx`) that it has configured and started that measurement job.
 
 Scoring: screenshot, 4 points; two fields, 2 points; explanation, 4 points.
 
@@ -549,11 +553,18 @@ Those are cell-level MCS-distribution reports. They are valid KPM data, but do
 not use them for this lab.
 
 Submit one screenshot showing `KPM ind_msg` and at least two KPI values.
+
+![task32](screenshots/task32.png)
+
 Briefly answer:
 
 1. What does the arrival of a KPM Indication prove that a Subscription
    Response alone does not?
+   A Subscription Response only confirms that the gNB accepted the subscription request in its control plane; the arrival of a `KPM ind_msg` proves that the end-to-end telemetry data plane is actively running, that the gNB's MAC/RLC/PDCP layers are sampling live RAN counters every reporting period, and that the E2 Agent is successfully encoding and streaming those E2SM-KPM Indication messages through the Near-RT RIC to the xApp.
 2. Which two KPI values did you pick, and what does each measure?
+   Using **Report 25** (`KPM ind_msg latency = 1796779827444178 [μs]`, `UE ID type = gNB, amf_ue_ngap_id = 3, ran_ue_id = 1`):
+   - **`DRB.UEThpDl = 31099.16 [kbps]`**: Measures the average Downlink Data Radio Bearer (DRB) throughput delivered to this specific UE over the 1-second reporting interval (approx. 31.1 Mbps).
+   - **`RRU.PrbTotDl = 30 [%]`**: Measures the percentage of total available Downlink Physical Resource Blocks (PRBs) on the cell utilized to serve traffic during that reporting interval.
 
 Scoring: screenshot, 4 points; two explanations, 6 points.
 
@@ -568,9 +579,9 @@ Select one representative UE-level report per condition and complete:
 
 | Condition | `DRB.UEThpDl` | `DRB.UEThpUl` | `RRU.PrbTotDl` | `RRU.PrbTotUl` | Report number |
 |---|---:|---:|---:|---:|---:|
-| Idle | | | | | |
-| DL (`-R`) | | | | | |
-| UL (no `-R`) | | | | | |
+| Idle | `0.00 [kbps]` | `0.00 [kbps]` | `0 [%]` | `0 [%]` | `5` |
+| DL (`-R`) | `31099.16 [kbps]` | `266.09 [kbps]` | `30 [%]` | `7 [%]` | `25` |
+| UL (no `-R`) | `278.64 [kbps]` | `27079.61 [kbps]` | `1 [%]` | `98 [%]` | `74` |
 
 Scoring: completed table with three conditions, 7 points; report numbers
 identified, 3 points.
@@ -581,11 +592,24 @@ Submit one screenshot of a UE-level KPM report taken during the DL run, plus
 the matching iperf3 summary. Briefly explain which values show that the
 direction is downlink.
 
+![task32](screenshots/task32.png)  
+
+![task42](screenshots/task42.png)
+
+
+In **Report 25** (and the matching `iperf3 -R` summary showing `31.5 Mbits/sec` sender / `30.9 Mbits/sec` receiver), the direction is clearly downlink because **`DRB.UEThpDl` jumps to `31099.16 [kbps]`** (~31.1 Mbps) and **`DRB.PdcpSduVolumeDL` reaches `31 [Mb]`**, whereas `DRB.UEThpUl` remains minimal at `266.09 [kbps]` (with `DRB.PdcpSduVolumeUL = 0 [Mb]`). Correspondingly, Downlink PRB utilization rises to `RRU.PrbTotDl = 30 [%]` compared to only `RRU.PrbTotUl = 7 [%]` used for uplink TCP ACKs and control feedback.
+
 ### Step 3: Uplink evidence — 6 points
 
 Submit one screenshot of a UE-level KPM report taken during the UL run, plus
 the matching iperf3 summary. Briefly explain which values show that the
 direction is uplink.
+
+![task431](screenshots/task431.png)  
+
+![task432](screenshots/task432.png)
+
+In **Report 74** (and the matching `iperf3` summary showing `26.1 Mbits/sec` sender / `24.4 Mbits/sec` receiver), the direction is clearly uplink because **`DRB.UEThpUl` surges to `27079.61 [kbps]`** (~27.1 Mbps) and **`DRB.PdcpSduVolumeUL` reaches `26 [Mb]`**, while `DRB.UEThpDl` drops back to `278.64 [kbps]` (`DRB.PdcpSduVolumeDL = 0 [Mb]`). At the radio resource layer, Uplink PRB utilization saturates at **`RRU.PrbTotUl = 98 [%]`**, while Downlink PRB usage drops to `RRU.PrbTotDl = 1 [%]` (carrying only downlink TCP ACKs and scheduling grants).
 
 ### Step 4: Comparison — 3 points
 
@@ -601,42 +625,46 @@ Two results are expected and are not errors:
 Do not expect the KPM throughput and the iperf3 throughput to be numerically
 equal. They are measured at different layers over different time windows.
 
+- **Idle vs. Active traffic:** In the Idle state (Report `5`), all throughput and PRB utilization metrics sit at `0.00 [kbps]` and `0 [%]` because no user-plane data is scheduled.
+- **Downlink (`-R`, Report `25`):** The KPI that changed most dramatically is **`DRB.UEThpDl`** (rising from `0.00` to `31099.16 [kbps]`), accompanied by **`RRU.PrbTotDl`** increasing from `0 [%]` to `30 [%]`, while `DRB.UEThpUl` (`266.09 [kbps]`) and `RRU.PrbTotUl` (`7 [%]`) show only minor reverse-direction activity for TCP ACKs and HARQ/CSI feedback.
+- **Uplink (no `-R`, Report `74`):** The KPIs that changed most dramatically are **`DRB.UEThpUl`** (rising from `0.00` to `27079.61 [kbps]`) and **`RRU.PrbTotUl`** (jumping from `0 [%]` to `98 [%]`). Notably, although UL throughput (`27.08 Mbps`) is lower than DL throughput (`31.10 Mbps`) due to the TDD frame structure having fewer UL slots than DL slots, UL consumes nearly all available uplink radio resources (`98 [%]` vs. `30 [%]` PRBs in DL) to sustain that rate.
+
 ## 11. Task 5: Assemble the Procedure and Find Its Boundary — 15 points
 
 ### Step 1: Draw the full MSC — 7 points
 
-Draw a Message Sequence Chart with **three** lifelines, in this order:
+```mermaid
+sequenceDiagram
+    participant xApp as KPM xApp
+    participant RIC as Near-RT RIC
+    participant gNB as gNB (E2 Agent)
 
-```text
-KPM xApp        Near-RT RIC        gNB (E2 Agent)
+    gNB->>RIC: 1. E2 Setup Request (gnb.log line 136 / ric.log line 16)
+    RIC->>gNB: 2. E2 Setup Response (gnb.log line 137)
+    xApp->>RIC: 3. E42 Setup Request (xapp-kpm.log line 22)
+    RIC->>xApp: 4. E42 Setup Response (xapp-kpm.log line 23)
+    xApp->>RIC: 5a. E42 RIC Subscription Request - RAN_FUNC_ID 2 (xapp-kpm.log line 26)
+    RIC->>gNB: 5b. E2 RIC Subscription Request - RAN_FUNC_ID 2
+    gNB->>RIC: 6a. E2 RIC Subscription Response
+    RIC->>xApp: 6b. E42 Subscription Response (xapp-kpm.log line 27)
+    loop Periodic Reporting (every 1000 ms, 100 indications)
+        gNB->>RIC: 7a. E2 RIC Indication - KPM Report
+        RIC->>xApp: 7b. E42 RIC Indication - KPM Report (xapp-kpm.log lines 30-39, ..., 1120-1129)
+    end
+    Note over xApp,gNB: [Absent in this run] xApp -->> RIC -->> gNB: RIC Control Request / RIC Control Acknowledge (no closed-loop control)
 ```
-
-Include these messages in the correct order and direction:
-
-1. E2 Setup Request
-2. E2 Setup Response
-3. E42 Setup Request
-4. E42 Setup Response
-5. RIC Subscription Request (RAN_FUNC_ID 2)
-6. RIC Subscription Response
-7. RIC Indication carrying a KPM report (mark that it repeats periodically)
-
-Label every message with your own evidence: a log file and a line number.
-You may draw by hand or use Mermaid, draw.io, or another tool.
 
 Scoring: correct order, 3 points; correct directions and endpoints, 2 points;
 evidence labelled on every message, 2 points.
 
 ### Step 2: Separate capability, data and control — 5 points
 
-Complete this table. Every row needs a specific log line as evidence.
-
 | Claim | True in this lab? | Your evidence |
 |---|---|---|
-| The gNB supports the KPM Service Model | | |
-| The RIC knows this gNB exists | | |
-| An xApp receives KPM measurements from this gNB | | |
-| An xApp changed the gNB scheduler | | |
+| The gNB supports the KPM Service Model | **Yes** | `lab7-artifacts/gnb.log` (`line 104`: `[E2 AGENT]: Opening plugin from path = /usr/local/lib/flexric/libkpm_sm.so`) and `lab7-artifacts/ric.log` (`line 17`: `[NEAR-RIC]: Accepting RAN function ID 2 with def = ORAN-E2SM-KPM`) |
+| The RIC knows this gNB exists | **Yes** | `lab7-artifacts/ric.log` (`line 16`: `[E2AP]: E2 SETUP-REQUEST rx from PLMN   1. 1 Node ID 3584 RAN type ngran_gNB`) |
+| An xApp receives KPM measurements from this gNB | **Yes** | `lab7-artifacts/xapp-kpm.log` (`line 30`: `1 KPM ind_msg latency = 1796779803436923 [μs]` followed by UE-level KPIs `lines 31–39`, e.g., `DRB.UEThpDl = 0.05 [kbps]`, `DRB.UEThpUl = 0.86 [kbps]`, repeated 100 times through `line 1120`) |
+| An xApp changed the gNB scheduler | **No** | `lab7-artifacts/xapp-kpm.log` (`lines 22–28` and `lines 1130–1132`) shows only `E42 SETUP-REQUEST`, `E42 RIC SUBSCRIPTION REQUEST` (`RAN_FUNC_ID 2`), periodic `KPM ind_msg` reports, and `E42 RIC_SUBSCRIPTION_DELETE_REQUEST`; there are zero `RIC CONTROL REQUEST` (`E2SM-RC`) messages in `xapp-kpm.log`, `ric.log`, or `gnb.log`. |
 
 ### Step 3: The message that never appeared — 3 points
 
@@ -647,6 +675,10 @@ to show that it did not occur in your run.
 Briefly answer: which log line proves that KPM data reached the xApp, and which
 **absent** event proves that no RAN control took place? Explain why the absence
 of that event is legitimate evidence in this lab.
+
+- **Log line proving KPM data reached the xApp:** `lab7-artifacts/xapp-kpm.log` `line 30` (`1 KPM ind_msg latency = 1796779803436923 [μs]`, followed by the decoded UE-level KPIs in `lines 31–39` such as `DRB.UEThpDl` and `DRB.UEThpUl`) directly proves that telemetry measurements generated by the gNB traversed the RIC and were received and parsed by `xapp_kpm_moni`.
+- **Absent event proving no RAN control took place:** The complete absence of any **`RIC Control Request`** (and corresponding `RIC Control Acknowledge`, typically targeting `RAN_FUNC_ID 3` / `ORAN-E2SM-RC`) across `xapp-kpm.log`, `ric.log`, and `gnb.log`.
+- **Why this absence is legitimate evidence:** In O-RAN's E2AP protocol, a Near-RT RIC xApp cannot modify gNB radio scheduling, slicing, or MAC parameters silently—every closed-loop control action must be explicitly signaled over E42/E2 via a `RIC Control Request` message logged by the xApp, RIC, and gNB E2 Agent. Because `xapp_kpm_moni` is strictly a passive monitoring xApp that only subscribes to `ORAN-E2SM-KPM` (`RAN_FUNC_ID 2`) and never transmits a `RIC Control Request`, the absence of that message in the complete session logs proves that the xApp operated exclusively in open-loop observation mode without altering the gNB's behavior.
 
 ## 12. Total
 
