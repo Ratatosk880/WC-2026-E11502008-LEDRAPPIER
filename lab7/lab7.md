@@ -301,7 +301,7 @@ gNB_ID in decimal = 3584
 ```
 
 Briefly answer: how do a hexadecimal gNB ID and a decimal RIC Node ID identify
-the same gNB?
+the same gNB?  
 
 Both values represent the exact same underlying integer identifier ($14 \times 16^2 = 3584$) for the gNB's Global E2 Node ID: the OAI configuration file expresses `gNB_ID` in hexadecimal (`0xe00`), whereas the E2 Agent and FlexRIC Near-RT RIC format and log that same integer in base-10 (`nb_id = 3584` / `Node ID 3584`).
 
@@ -362,12 +362,11 @@ Complete this table:
 
 Briefly answer:
 
-1. Does the Node ID in the RIC log match the decimal value you computed in
-   Step 1? What does that match prove?
-   Yes, `Node ID 3584` in the RIC log (`line 16`) matches the decimal value `3584` computed from `0xe00` in Step 1. This match proves end-to-end identity propagation across the E2 interface: the exact gNB configured with `gNB_ID = 0xe00` is the node discovered and registered by the Near-RT RIC.
-2. Why is the gNB-side `tx` line alone not sufficient to prove that E2 Setup
-   completed?
-   The gNB-side `tx` line alone only proves that the gNB sent the initial request message onto the network; it does not prove that the RIC was reachable, accepted the gNB's PLMN and RAN Functions, or returned an `E2 SETUP RESPONSE` rather than failing or dropping the request.
+1. Does the Node ID in the RIC log match the decimal value you computed in Step 1? What does that match prove?  
+Yes, `Node ID 3584` in the RIC log (`line 16`) matches the decimal value `3584` computed from `0xe00` in Step 1. This match proves end-to-end identity propagation across the E2 interface: the exact gNB configured with `gNB_ID = 0xe00` is the node discovered and registered by the Near-RT RIC.  
+
+2. Why is the gNB-side `tx` line alone not sufficient to prove that E2 Setup completed?  
+The gNB-side `tx` line alone only proves that the gNB sent the initial request message onto the network; it does not prove that the RIC was reachable, accepted the gNB's PLMN and RAN Functions, or returned an `E2 SETUP RESPONSE` rather than failing or dropping the request.
 
 Scoring: screenshot, 2 points; five fields, 2 points; completed table, 2 points; two explanations, 3 points.
 
@@ -406,12 +405,11 @@ Supported RAN Function IDs = 2, 3, 142, 143, 144, 145, 146, 148
 
 Briefly answer below the screenshot:
 
-1. Does the xApp `nb_id` match the RIC Node ID from Task 1? Which three places
-   does this one configured value now appear in?
-   Yes, `nb_id 3584` reported by the xApp matches `Node ID 3584` reported by the Near-RT RIC in Task 1. This single configured gNB identifier now appears in three places: (1) the gNB configuration file (`gNB_ID = 0xe00` in `gnb.sa.band78.106prb.rfsim.conf`, and `nb_id = 3584` in `gnb.log`), (2) the Near-RT RIC log (`Node ID 3584` in `ric.log`), and (3) the xApp output (`nb_id 3584` in `xapp-hw.log`).
-2. The xApp connects to the RIC, not to the gNB. Why? Name the interface at
-   each end.
-   In the O-RAN architecture, the Near-RT RIC acts as a central mediation and abstraction layer that manages E2 nodes, aggregates RAN topology/state, and routes control and telemetry messages so xApps do not need direct point-to-point connections to individual gNBs. The xApp connects to the Near-RT RIC over the **E42 interface** (FlexRIC's northbound xApp-to-RIC interface, `PORT = 36422`), while the Near-RT RIC connects southbound to the gNB's E2 Agent over the **E2 interface** (`PORT = 36421`).
+1. Does the xApp `nb_id` match the RIC Node ID from Task 1? Which three places does this one configured value now appear in?  
+Yes, `nb_id 3584` reported by the xApp matches `Node ID 3584` reported by the Near-RT RIC in Task 1. This single configured gNB identifier now appears in three places: (1) the gNB configuration file (`gNB_ID = 0xe00` in `gnb.sa.band78.106prb.rfsim.conf`, and `nb_id = 3584` in `gnb.log`), (2) the Near-RT RIC log (`Node ID 3584` in `ric.log`), and (3) the xApp output (`nb_id 3584` in `xapp-hw.log`).  
+
+2. The xApp connects to the RIC, not to the gNB. Why? Name the interface at each end.  
+In the O-RAN architecture, the Near-RT RIC acts as a central mediation and abstraction layer that manages E2 nodes, aggregates RAN topology/state, and routes control and telemetry messages so xApps do not need direct point-to-point connections to individual gNBs. The xApp connects to the Near-RT RIC over the **E42 interface** (FlexRIC's northbound xApp-to-RIC interface, `PORT = 36422`), while the Near-RT RIC connects southbound to the gNB's E2 Agent over the **E2 interface** (`PORT = 36421`).
 
 Scoring: screenshot with four items, 12 points; two explanations, 3 points.
 
@@ -558,11 +556,11 @@ Submit one screenshot showing `KPM ind_msg` and at least two KPI values.
 
 Briefly answer:
 
-1. What does the arrival of a KPM Indication prove that a Subscription
-   Response alone does not?
-   A Subscription Response only confirms that the gNB accepted the subscription request in its control plane; the arrival of a `KPM ind_msg` proves that the end-to-end telemetry data plane is actively running, that the gNB's MAC/RLC/PDCP layers are sampling live RAN counters every reporting period, and that the E2 Agent is successfully encoding and streaming those E2SM-KPM Indication messages through the Near-RT RIC to the xApp.
-2. Which two KPI values did you pick, and what does each measure?
-   Using **Report 25** (`KPM ind_msg latency = 1796779827444178 [μs]`, `UE ID type = gNB, amf_ue_ngap_id = 3, ran_ue_id = 1`):
+1. What does the arrival of a KPM Indication prove that a Subscription Response alone does not?  
+A Subscription Response only confirms that the gNB accepted the subscription request in its control plane; the arrival of a `KPM ind_msg` proves that the end-to-end telemetry data plane is actively running, that the gNB's MAC/RLC/PDCP layers are sampling live RAN counters every reporting period, and that the E2 Agent is successfully encoding and streaming those E2SM-KPM Indication messages through the Near-RT RIC to the xApp.
+
+2. Which two KPI values did you pick, and what does each measure?  
+Using **Report 25** (`KPM ind_msg latency = 1796779827444178 [μs]`, `UE ID type = gNB, amf_ue_ngap_id = 3, ran_ue_id = 1`):
    - **`DRB.UEThpDl = 31099.16 [kbps]`**: Measures the average Downlink Data Radio Bearer (DRB) throughput delivered to this specific UE over the 1-second reporting interval (approx. 31.1 Mbps).
    - **`RRU.PrbTotDl = 30 [%]`**: Measures the percentage of total available Downlink Physical Resource Blocks (PRBs) on the cell utilized to serve traffic during that reporting interval.
 
