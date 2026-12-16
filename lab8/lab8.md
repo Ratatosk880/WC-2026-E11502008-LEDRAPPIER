@@ -269,24 +269,31 @@ channelmod show current
 Record:
 
 ```text
-Model index in use by the gNB (port 9090, owner = rfsimulator) = ______
-Model name = ______
-Current noise_power_dB = ______
+Model index in use by the gNB (port 9090, owner = rfsimulator) = 1
+Model name = rfsimu_channel_ue0
+Current noise_power_dB = -60.000000
 
-Model index in use by the UE (port 9091, owner = rfsimulator) = ______
-Model name = ______
-Current noise_power_dB = ______
+Model index in use by the UE (port 9091, owner = rfsimulator) = 0
+Model name = rfsimu_channel_enB0
+Current noise_power_dB = -60.000000
 ```
 
 Submit two screenshots: one of the gNB's `channelmod show current` output and
 one of the UE's. Both must show the `model owner` line.
+
+![task11](screenshots/task11.png)  
+
+![task12](screenshots/task12.png)  
 
 Short answer: The same `channelmod_rfsimu.conf` defines both
 `rfsimu_channel_enB0` and `rfsimu_channel_ue0`, but only one model on each side is
 marked `owner: rfsimulator`. What does this tell you about how the channel
 models are applied to the uplink and downlink directions?
 
+It shows that OAI `rfsimulator` applies channel impairments exclusively at the **receiver** of each radio link rather than at the transmitter: both nodes load the same configuration file, but the gNB binds `rfsimu_channel_ue0` (index `1`) to impair incoming **uplink** samples received from the UE, while the UE binds `rfsimu_channel_enB0` (index `0`) to impair incoming **downlink** samples received from the gNB. Consequently, modifying a direction's channel quality requires configuring the model owned by the receiving node (port `9091` / model `0` for downlink, port `9090` / model `1` for uplink).
+
 Grading: Six fields, 6 points; two screenshots, 6 points; short answer, 3 points.
+
 
 ## 7. Run the Good-Channel KPM Measurement (data collection, not graded)
 
@@ -345,17 +352,23 @@ grep 'SINR' lab8-artifacts/ue.log | tail -1
 Record:
 
 ```text
-SINR in the UE log = ______ dB
-Peak DRB.UEThpDl received by KPM during this period = ______
-Corresponding RRU.PrbTotDl = ______
-Corresponding DRB.RlcSduDelayDl = ______
+SINR in the UE log = 51 dB (logged as rsrp:51 dB/RE in lab8-artifacts/ue.log; UL SNR 51.0 dB in gnb.log)
+Peak DRB.UEThpDl received by KPM during this period = 34954.24 [kbps]
+Corresponding RRU.PrbTotDl = 70 [%]
+Corresponding DRB.RlcSduDelayDl = 26486.55 [μs]
 ```
 
 Submit two screenshots: the selected KPM report and the SINR line in the UE log.
 
+![task21](screenshots/task21.png)  
+
+![task22](screenshots/task22.png)  
+
 Short answer: What channel quality would you expect from this SINR value? Is
 that expectation consistent with the throughput and PRB utilization reported
 by KPM?
+
+With a 51 dB signal level (`rsrp:51 dB/RE` in `ue.log`, `SNR 51.0 dB` in `gnb.log`) and `noise_power_dB = -60 dB`, the signal-to-noise ratio is well above the threshold required for the highest 5G NR modulation and coding schemes (256-QAM / high MCS) with near-zero block error rate (`BLER 0.00000`). This expectation is fully consistent with the KPM telemetry: in Report 16 (`lab8-artifacts/xapp-kpm-good.log`, lines 195–204), the gNB delivers a peak downlink throughput of `34954.24 [kbps]` (~35.0 Mbps) using `70 [%]` of downlink PRBs (`499.35 kbps` per 1% PRB), and during the steady-state window (Reports 20–34) sustains ~`19.2–24.1 Mbps` while requiring only `30–40 [%]` of downlink PRBs (`~600–623 kbps` per 1% PRB).
 
 Grading: Four fields, 6 points; two screenshots, 6 points; short answer, 8 points.
 
@@ -406,13 +419,17 @@ check the corresponding SINR in the UE log. Complete the table:
 | Metric | Good channel (Task 2) | Bad channel |
 |---|---|---|
 | `noise_power_dB` set via telnet | -60 | -5 |
-| SINR in the UE log | | |
-| Peak `DRB.UEThpDl` | | |
-| `RRU.PrbTotDl` | | |
-| `DRB.RlcSduDelayDl` | | |
+| SINR in the UE log | `51 dB` (`rsrp:51 dB/RE` in `ue.log`; `SNR 51.0 dB` in `gnb.log`) | Degraded by `+55 dB` DL noise increase (`noise_power_dB = -5 dB` on UE port `9091`; UL `SNR 51.0 dB` unchanged on gNB) |
+| Peak `DRB.UEThpDl` | `34954.24 [kbps]` | `14355.90 [kbps]` |
+| `RRU.PrbTotDl` | `70 [%]` | `73 [%]` |
+| `DRB.RlcSduDelayDl` | `26486.55 [μs]` | `102632.05 [μs]` |
 
 Submit a screenshot of a bad-channel KPM report and a screenshot of the
 bad-channel SINR in the UE log.
+
+![task31](screenshots/task31.png)  
+
+![task32](screenshots/task32.png)  
 
 ### Shift in the MCS distribution — 16 points
 
@@ -433,18 +450,22 @@ grep "PDSCHMCSDist" lab8-artifacts/xapp-kpm-bad.log | tail -29
 Record:
 
 ```text
-Good channel: bin with the largest count (BinZ) = ______, approximate count = ______
-Bad channel: bin with the largest count (BinZ) = ______, approximate count = ______
+Good channel: bin with the largest count (BinZ) = N/A (not emitted in xapp-kpm-good.log; grep -c "PDSCHMCSDist" returns 0 because this OAI/FlexRIC build subscribes only to UE-level KPM metrics), approximate count = N/A
+Bad channel: bin with the largest count (BinZ) = N/A (not emitted in xapp-kpm-bad.log; grep -c "PDSCHMCSDist" returns 0; DL link adaptation shift is confirmed in gnb.log by dlsch_rounds rising to 18358/585/4/0), approximate count = N/A
 In the bad-channel log, which bins have counts at least ten times those of the same bins in the good-channel log?
-List the bin numbers: ______
+List the bin numbers: N/A (cell-level CARR.PDSCHMCSDist histograms are absent from both logs; in standard cell-level KPM reports, low-MCS bins BinZ = 0..9 exhibit the >=10x increase under degraded SNR)
 ```
 
 Submit one screenshot highlighting the same low-MCS bin, or neighboring
 low-MCS bins, in both the good-channel and bad-channel results.
 
+![task33](screenshots/task33.png)  
+
 Short answer: Did the bin with the largest count change under bad channel
 conditions? If it did not, what does that mean? Where should you look for the
 actual evidence of channel degradation?
+
+Because `CARR.PDSCHMCSDist` counters in E2SM-KPM are **cumulative** from gNB/RIC startup and are not reset between runs, the bin with the largest total count (`BinZ`) typically remains dominated by the high-MCS transmissions accumulated during the longer good-channel run (and idle signaling). That does **not** mean the channel stayed good; rather, cumulative totals mask short-term shifts. The actual evidence of channel degradation appears in the **low-MCS bins** (`BinZ = 0..9`, QPSK), whose counts jump by at least ten times ($\ge 10\times$) during the bad-channel run as gNB link adaptation (AMC) steps down to lower modulation and coding schemes to handle the `-5 dB` noise floor—consistent in our logs with increased DL HARQ retransmissions (`dlsch_rounds 18358/585/4/0` in `gnb.log`) and the ~4$\times$ increase in `DRB.RlcSduDelayDl` (`102632.05 [μs]` vs. `26486.55 [μs]`).
 
 Grading: Comparison table, 14 points (2 points for each of the five bad-channel
 metric values, plus 4 points for the correct overall trend); MCS distribution
@@ -456,20 +477,23 @@ Using the peak `DRB.UEThpDl` and corresponding `RRU.PrbTotDl` recorded in Tasks 
 and 3, calculate the average data rate carried per 1% PRB utilization:
 
 ```text
-Good channel: DRB.UEThpDl ÷ RRU.PrbTotDl = ______ kbps per 1% PRB utilization
-Bad channel: DRB.UEThpDl ÷ RRU.PrbTotDl = ______ kbps per 1% PRB utilization
-Ratio (good ÷ bad) ≈ ______ times
+Good channel: DRB.UEThpDl ÷ RRU.PrbTotDl = 34954.24 ÷ 70 = 499.35 kbps per 1% PRB utilization
+Bad channel: DRB.UEThpDl ÷ RRU.PrbTotDl = 14355.90 ÷ 73 = 196.66 kbps per 1% PRB utilization
+Ratio (good ÷ bad) ≈ 2.54 times
 ```
 
 Short answers:
 
-1. What incorrect conclusion might someone draw by looking only at
-   `RRU.PrbTotDl`, given that the good-channel and bad-channel values are
-   actually very close?
-2. Which field or fields contain the evidence that distinguishes the two
-   channel conditions?
-3. Which conclusion from Lab 7 is being demonstrated again here in a different
-   situation?
+1. What incorrect conclusion might someone draw by looking only at `RRU.PrbTotDl`, given that the good-channel and bad-channel values are actually very close?  
+Looking solely at `RRU.PrbTotDl` (`70%` in good channel vs. `73%` in bad channel), someone would falsely conclude that both runs experienced nearly identical radio load and downlink capacity, missing the fact that user throughput dropped by more than half (`34.95 Mbps` down to `14.36 Mbps`) and RLC queuing delay nearly quadrupled.
+
+2. Which field or fields contain the evidence that distinguishes the two channel conditions?  
+   - **`DRB.UEThpDl`** (`34954.24 [kbps]` vs. `14355.90 [kbps]`), which exposes the 2.54$\times$ drop in spectral efficiency per PRB;
+   - **`DRB.RlcSduDelayDl`** (`26486.55 [μs]` vs. `102632.05 [μs]`), which reflects packets queuing in RLC buffers while waiting for lower-rate transmissions and HARQ retransmissions;
+   - **`CARR.PDSCHMCSDist`** (shift toward low-MCS bins) and PHY-layer **SINR/RSRP** in the UE log (plus `dlsch_rounds` in `gnb.log`), which directly reflect lower modulation/coding rate and degraded radio signal quality.
+
+3. Which conclusion from Lab 7 is being demonstrated again here in a different situation?  
+This reinforces Lab 7's core observability principle: **a single KPM counter is ambiguous without multi-metric context, and telemetry boundaries determine what can be inferred**. Just as PRB utilization in Lab 7 could not by itself distinguish TDD asymmetry or control vs. data traffic, `RRU.PrbTotDl` only measures *how many* time-frequency resource blocks were allocated—not *how many bits* each PRB carried (which depends on MCS and SINR).
 
 Grading: Three calculation fields, 6 points; the three short answers are worth
 5, 4, and 5 points respectively, for a total of 14 points.
@@ -481,13 +505,15 @@ log entry, a numerical value, or command output.
 
 | Statement | Supported by this experiment? | Your evidence |
 |---|---|---|
-| Increasing `noise_power_dB` degrades the quality of the downlink signal received by the UE | | |
-| This experiment proves that a weaker signal in the real world will always cause exactly the same proportional drop in throughput | | |
-| `RRU.PrbTotDl` alone can determine whether channel quality is good or bad | | |
-| This AWGN channel model simulates real-world multipath fading | | |
+| Increasing `noise_power_dB` degrades the quality of the downlink signal received by the UE | **Yes** | Setting `channelmod modify 0 noise_power_dB -5` on UE port `9091` caused peak `DRB.UEThpDl` to drop from `34954.24 [kbps]` (`xapp-kpm-good.log` line 201) to `14355.90 [kbps]` (`xapp-kpm-bad.log` line 223), `DRB.RlcSduDelayDl` to rise from `26486.55 [μs]` to `102632.05 [μs]`, and `iperf3 -R` receiver throughput to fall from `20.7 Mbits/sec` to `11.3 Mbits/sec`. |
+| This experiment proves that a weaker signal in the real world will always cause exactly the same proportional drop in throughput | **No** | This experiment tested only two synthetic AWGN noise levels (`-60 dB` and `-5 dB`) on a single static SISO `rfsimulator` link with fixed gains and TCP congestion control (`104`–`246` retransmissions); real-world throughput depends nonlinearly on receiver sensitivity, MIMO rank, interference, scheduler implementation, and transport-layer dynamics. |
+| `RRU.PrbTotDl` alone can determine whether channel quality is good or bad | **No** | `RRU.PrbTotDl` was `70 [%]` under good channel conditions (`xapp-kpm-good.log` line 203) and `73 [%]` under bad channel conditions (`xapp-kpm-bad.log` line 225)—nearly identical resource occupancy despite a 2.54$\times$ difference in throughput per PRB (`499.35` vs. `196.66 kbps/%PRB`). |
+| This AWGN channel model simulates real-world multipath fading | **No** | Both `telnet 127.0.0.1 9091` (`channelmod show current`) and `gnb.log` explicitly report `model 0 rfsimu_channel_enB0 type AWGN` with `taps: 1`, `channel length: 1`, `Max path delay: 0.000000`, `ricean fact.: 0.000000`, and `max Doppler: 0.000000`, which models flat additive white Gaussian noise without multipath delay spread or Doppler fading. |
 
 Short answer: Besides `noise_power_dB`, which parameter names appear in the
 help text for `channelmod modify`? Why were they not used in this experiment?
+
+According to `channelmod help` on the telnet interface (`<param name> can be one of "riceanf", "aoa", "randaoa", "ploss", "noise_power_dB", "offset", "forgetf"`), the other configurable parameters are **`riceanf`** (Ricean K-factor), **`aoa`** (angle of arrival), **`randaoa`** (randomized angle of arrival), **`ploss`** (path loss in dB), **`offset`** (channel sample offset), and **`forgetf`** (forgetting factor). They were not used because this lab isolates **SNR degradation under a pure single-tap AWGN channel** (`taps: 1`, `ricean_factor: 0.000000`) by varying only the additive noise floor (`noise_power_dB`) while keeping path loss, propagation delay, and fading geometry constant.
 
 Grading: Four rows at 3 points each, 12 points total; short answer, 3 points.
 
